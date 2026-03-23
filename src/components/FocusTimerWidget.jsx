@@ -3,7 +3,7 @@ import { Brain, Check, Pause, Play, RefreshCw, Timer, X } from 'lucide-react';
 import { getConfig, logTempoTime } from '../utils/api';
 import { sendNotification } from '../utils/notifications';
 
-export default function FocusTimerWidget({ trackedTicket, onClearTracked }) {
+export default function FocusTimerWidget({ trackedTicket, onClearTracked, onMarqueeData }) {
   const [mode, setMode] = useState('work'); // work | break
   const [running, setRunning] = useState(false);
   const [seconds, setSeconds] = useState(25 * 60);

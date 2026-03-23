@@ -481,7 +481,7 @@ function useDemoMode() {
 // MAIN WIDGET
 // ═══════════════════════════════════════════════════════════════
 
-export default function FocusHeartbeatWidget() {
+export default function FocusHeartbeatWidget({ onMarqueeData }) {
   const { data, loading, error, lastFetch, refresh } = useRescueTimePoll(60000);
   const demo = useDemoMode();
   const tabSwitches = useTabSwitchTracker();
@@ -542,6 +542,16 @@ export default function FocusHeartbeatWidget() {
 
   const state = getFocusState(score);
   const formatTime = (d) => d ? d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '—';
+
+  // Push marquee data
+  useEffect(() => {
+    if (!onMarqueeData || !isConnected) return;
+    onMarqueeData([
+      { text: `Focus: ${score} ${state.emoji} ${state.label}`, color: state.color },
+      ...(emailMins > 0 ? [{ text: `Email: ${emailMins}m`, color: emailMins > 45 ? '#fbbf24' : '#60a5fa' }] : []),
+      ...(idleInfo.totalIdle > 0 ? [{ text: `Idle: ${idleInfo.totalIdle}m`, color: '#8888a0' }] : []),
+    ]);
+  }, [score, emailMins, idleInfo.totalIdle]);
 
   return (
     <div className="widget" style={{ border: `1px solid ${state.color}22` }}>

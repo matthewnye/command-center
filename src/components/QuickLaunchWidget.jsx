@@ -66,9 +66,10 @@ export default function QuickLaunchWidget({ embedded }) {
   const innerContent = (
     <>
       {/* Edit controls */}
-      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 6 }}>
-        <button className={`btn btn-sm ${editing ? 'btn-accent' : ''}`} onClick={() => { setEditing(!editing); setEditItem(null); }}>
-          {editing ? <><Check size={11} /> Done</> : <><Settings size={11} /></>}
+      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
+        <button className={`btn btn-sm ${editing ? 'btn-accent' : ''}`} onClick={() => { setEditing(!editing); setEditItem(null); }}
+          style={{ fontSize: '0.7rem', padding: '4px 10px' }}>
+          {editing ? <><Check size={11} /> Done</> : <><Settings size={11} /> Edit Links</>}
         </button>
       </div>
       {/* Edit/Add form */}

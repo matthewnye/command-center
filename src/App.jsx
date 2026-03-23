@@ -1,12 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Settings, X, LayoutGrid, ShoppingBag, TrendingUp, TrendingDown } from 'lucide-react';
 import { requestNotificationPermission, restoreReminders } from './utils/notifications';
 import WIDGET_REGISTRY from './widgets/registry';
 import SettingsPanel from './components/SettingsPanel';
 import WidgetMarketplace from './components/WidgetMarketplace';
-import EditModeBar, { loadWidgetVisibility, saveWidgetVisibility, loadWidgetOrder, saveWidgetOrder } from './components/EditModeBar';
-
-const DEFAULT_VISIBLE = WIDGET_REGISTRY.map(w => w.id);
+import EditModeBar, { loadWidgetVisibility, saveWidgetVisibility, loadWidgetOrder, saveWidgetOrder, loadMarqueeWidgets, saveMarqueeWidgets } from './components/EditModeBar';
 
 export default function App() {
   const [showSettings, setShowSettings] = useState(false);
@@ -15,13 +13,48 @@ export default function App() {
   const [time, setTime] = useState(new Date());
   const [visibleWidgets, setVisibleWidgets] = useState(loadWidgetVisibility);
   const [widgetOrder, setWidgetOrder] = useState(loadWidgetOrder);
+  const [marqueeWidgets, setMarqueeWidgets] = useState(loadMarqueeWidgets);
 
-  // Shared JIRA tracking state — bridges JIRA widget → Focus Timer
+  // Shared JIRA tracking state
   const [trackedTicket, setTrackedTicket] = useState(null);
-  // Spotify now playing — for header marquee
-  const [spotifyNowPlaying, setSpotifyNowPlaying] = useState(null);
-  // Stock ticker marquee data
-  const [stockMarquee, setStockMarquee] = useState(null);
+
+  // Marquee data store — each widget publishes its data here
+  const marqueeDataRef = useRef({});
+  const [marqueeItems, setMarqueeItems] = useState([]);
+
+  // Callback for widgets to publish marquee data
+  const publishMarqueeData = useCallback((widgetId, data) => {
+    // data = { segments: [{ text, color }] }
+    marqueeDataRef.current[widgetId] = data;
+  }, []);
+
+  // Rebuild marquee content every 2 seconds from published data
+  useEffect(() => {
+    const interval = setInterval(() => {
+      const items = [];
+      marqueeWidgets.forEach(id => {
+        const widget = WIDGET_REGISTRY.find(w => w.id === id);
+        const data = marqueeDataRef.current[id];
+        if (widget && data?.segments?.length > 0) {
+          items.push({ id, icon: widget.icon, segments: data.segments });
+        }
+      });
+      setMarqueeItems(items);
+    }, 2000);
+    // Initial
+    setTimeout(() => {
+      const items = [];
+      marqueeWidgets.forEach(id => {
+        const widget = WIDGET_REGISTRY.find(w => w.id === id);
+        const data = marqueeDataRef.current[id];
+        if (widget && data?.segments?.length > 0) {
+          items.push({ id, icon: widget.icon, segments: data.segments });
+        }
+      });
+      setMarqueeItems(items);
+    }, 3000);
+    return () => clearInterval(interval);
+  }, [marqueeWidgets]);
 
   useEffect(() => {
     const timer = setInterval(() => setTime(new Date()), 1000);
@@ -34,6 +67,14 @@ export default function App() {
     setVisibleWidgets(prev => {
       const next = prev.includes(id) ? prev.filter(v => v !== id) : [...prev, id];
       saveWidgetVisibility(next);
+      return next;
+    });
+  };
+
+  const toggleMarquee = (id) => {
+    setMarqueeWidgets(prev => {
+      const next = prev.includes(id) ? prev.filter(v => v !== id) : [...prev, id];
+      saveMarqueeWidgets(next);
       return next;
     });
   };
@@ -52,60 +93,81 @@ export default function App() {
     .map(id => WIDGET_REGISTRY.find(w => w.id === id))
     .filter(w => w && w.component);
 
-  // Props to inject per widget
+  // Props to inject per widget — all marquee-capable widgets get publishMarqueeData
   const widgetProps = {
-    jira: { onTrackTicket: setTrackedTicket },
-    timer: { trackedTicket, onClearTracked: () => setTrackedTicket(null) },
-    spotify: { onNowPlaying: setSpotifyNowPlaying },
-    stocks: { onMarqueeData: setStockMarquee },
+    jira: { onTrackTicket: setTrackedTicket, onMarqueeData: (d) => publishMarqueeData('jira', d) },
+    timer: { trackedTicket, onClearTracked: () => setTrackedTicket(null), onMarqueeData: (d) => publishMarqueeData('timer', d) },
+    spotify: { onNowPlaying: (np) => {
+      // Bridge now-playing to marquee format
+      if (np?.name) {
+        publishMarqueeData('spotify', { segments: [
+          { text: np.name, color: '#e8e8ed', fontWeight: 500 },
+          { text: '—', color: '#666' },
+          { text: np.artist, color: '#8888a0' },
+        ]});
+      } else {
+        publishMarqueeData('spotify', { segments: [] });
+      }
+    }},
+    stocks: { onMarqueeData: (quotes) => {
+      if (quotes?.length > 0) {
+        const segs = [];
+        quotes.forEach((q, i) => {
+          if (i > 0) segs.push({ text: '·', color: '#444' });
+          segs.push({ text: q.symbol, color: '#e8e8ed', fontWeight: 700, mono: true });
+          segs.push({ text: `$${q.price?.toFixed(2)}`, color: '#8888a0', mono: true });
+          segs.push({ text: `${q.changePercent >= 0 ? '+' : ''}${q.changePercent?.toFixed(2)}%`, color: q.change >= 0 ? '#6ee7b7' : '#f87171', fontWeight: 600, mono: true });
+        });
+        publishMarqueeData('stocks', { segments: segs });
+      }
+    }},
+    heartbeat: { onMarqueeData: (d) => publishMarqueeData('heartbeat', { segments: Array.isArray(d) ? d : d?.segments || [] }) },
+    outlook: { onMarqueeData: (d) => publishMarqueeData('outlook', { segments: Array.isArray(d) ? d : d?.segments || [] }) },
+    pinned: { onMarqueeData: (d) => publishMarqueeData('pinned', { segments: Array.isArray(d) ? d : d?.segments || [] }) },
+    network: { onMarqueeData: (d) => publishMarqueeData('network', { segments: Array.isArray(d) ? d : d?.segments || [] }) },
+    ring: { onMarqueeData: (d) => publishMarqueeData('ring', { segments: Array.isArray(d) ? d : d?.segments || [] }) },
   };
+
+  // Calculate marquee speed based on content length
+  const totalSegments = marqueeItems.reduce((sum, item) => sum + item.segments.length, 0);
+  const marqueeSpeed = Math.max(15, totalSegments * 3);
 
   return (
     <div className="app">
-      {/* Marquee Bar — Spotify (when playing) or Stock Ticker (when stocks loaded and no music) */}
-      {spotifyNowPlaying?.name ? (
+      {/* ── Unified Marquee Bar ── */}
+      {marqueeItems.length > 0 && (
         <div style={{
-          background: '#191414', borderBottom: '1px solid rgba(29,185,84,0.2)',
-          height: 28, display: 'flex', alignItems: 'center', overflow: 'hidden', position: 'relative', width: '100%',
+          background: '#0d0d14', borderBottom: '1px solid rgba(110,231,183,0.1)',
+          height: 28, overflow: 'hidden', position: 'relative', width: '100%',
         }}>
           <div style={{
-            display: 'flex', alignItems: 'center', gap: 8,
-            whiteSpace: 'nowrap', animation: 'marquee 25s linear infinite',
-            position: 'absolute', paddingLeft: '100%',
+            display: 'inline-flex', alignItems: 'center', gap: 8,
+            whiteSpace: 'nowrap',
+            animation: `marquee-scroll ${marqueeSpeed}s linear infinite`,
+            position: 'absolute', left: '100%', top: 0, height: '100%',
           }}>
-            <span style={{ color: '#1DB954', fontSize: '0.72rem' }}>♫</span>
-            <span style={{ color: '#e8e8ed', fontSize: '0.75rem', fontWeight: 500 }}>{spotifyNowPlaying.name}</span>
-            <span style={{ color: '#666', fontSize: '0.72rem' }}>—</span>
-            <span style={{ color: '#8888a0', fontSize: '0.72rem' }}>{spotifyNowPlaying.artist}</span>
-            <span style={{ color: '#666', fontSize: '0.72rem', marginLeft: 80 }}>♫</span>
-            <span style={{ color: '#e8e8ed', fontSize: '0.75rem', fontWeight: 500 }}>{spotifyNowPlaying.name}</span>
-            <span style={{ color: '#666', fontSize: '0.72rem' }}>—</span>
-            <span style={{ color: '#8888a0', fontSize: '0.72rem' }}>{spotifyNowPlaying.artist}</span>
-          </div>
-          <style>{`@keyframes marquee { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }`}</style>
-        </div>
-      ) : stockMarquee?.length > 0 && (
-        <div style={{
-          background: '#0d0d14', borderBottom: '1px solid rgba(251,191,36,0.15)',
-          height: 32, display: 'flex', alignItems: 'center', overflow: 'hidden', position: 'relative',
-        }}>
-          <div style={{
-            display: 'flex', alignItems: 'center', gap: 24,
-            whiteSpace: 'nowrap', animation: `stock-scroll ${Math.max(20, stockMarquee.length * 5)}s linear infinite`,
-            position: 'absolute', paddingLeft: '100%',
-          }}>
-            {[...stockMarquee, ...stockMarquee].map((q, i) => (
-              <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', fontWeight: 700, color: '#e8e8ed' }}>{q.symbol}</span>
-                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', color: '#8888a0' }}>${q.price?.toFixed(2)}</span>
-                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.68rem', fontWeight: 600, color: q.change >= 0 ? '#6ee7b7' : '#f87171', display: 'inline-flex', alignItems: 'center', gap: 2 }}>
-                  {q.change >= 0 ? <TrendingUp size={9} /> : <TrendingDown size={9} />}
-                  {q.changePercent >= 0 ? '+' : ''}{q.changePercent?.toFixed(2)}%
-                </span>
+            {/* Render twice for seamless loop */}
+            {[0, 1].map(pass => (
+              <span key={pass} style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                {marqueeItems.map((item, idx) => (
+                  <span key={`${pass}-${idx}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    {/* Widget icon separator */}
+                    {(idx > 0 || pass > 0) && <span style={{ color: '#333', margin: '0 12px', fontSize: '0.65rem' }}>│</span>}
+                    <span style={{ fontSize: '0.8rem' }}>{item.icon}</span>
+                    {item.segments.map((seg, si) => (
+                      <span key={si} style={{
+                        color: seg.color || '#8888a0',
+                        fontSize: '0.72rem',
+                        fontWeight: seg.fontWeight || 400,
+                        fontFamily: seg.mono ? 'var(--font-mono)' : 'inherit',
+                      }}>{seg.text}</span>
+                    ))}
+                  </span>
+                ))}
               </span>
             ))}
           </div>
-          <style>{`@keyframes stock-scroll { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }`}</style>
+          <style>{`@keyframes marquee-scroll { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }`}</style>
         </div>
       )}
 
@@ -117,12 +179,11 @@ export default function App() {
         <div className="header-actions">
           <span className="header-time">{formatDate(time)} — {formatTime(time)}</span>
           <button
-            className={`btn btn-icon ${editMode ? 'btn-accent' : ''}`}
-            onClick={() => setEditMode(!editMode)}
+            className="btn btn-icon"
+            onClick={() => setEditMode(true)}
             title="Edit Layout"
-            style={{ position: 'relative' }}
           >
-            {editMode ? <X size={16} /> : <LayoutGrid size={16} />}
+            <LayoutGrid size={16} />
           </button>
           <button className="btn btn-icon" onClick={() => setShowMarketplace(true)} title="Widget Marketplace">
             <ShoppingBag size={16} />
@@ -132,16 +193,6 @@ export default function App() {
           </button>
         </div>
       </header>
-
-      {editMode && (
-        <EditModeBar
-          visible={visibleWidgets}
-          order={widgetOrder}
-          onToggle={toggleWidget}
-          onReorder={updateOrder}
-          onClose={() => setEditMode(false)}
-        />
-      )}
 
       <main className="dashboard">
         {activeWidgets.map(w => {
@@ -159,6 +210,17 @@ export default function App() {
         )}
       </main>
 
+      {editMode && (
+        <EditModeBar
+          visible={visibleWidgets}
+          order={widgetOrder}
+          onToggle={toggleWidget}
+          onReorder={updateOrder}
+          onClose={() => setEditMode(false)}
+          marqueeWidgets={marqueeWidgets}
+          onMarqueeToggle={toggleMarquee}
+        />
+      )}
       {showSettings && <SettingsPanel onClose={() => setShowSettings(false)} />}
       {showMarketplace && <WidgetMarketplace onClose={() => { setShowMarketplace(false); setVisibleWidgets(loadWidgetVisibility()); }} />}
     </div>

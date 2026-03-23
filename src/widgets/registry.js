@@ -21,6 +21,9 @@ import RingWidget from '../components/RingWidget';
 const WIDGET_REGISTRY = [
   {
     id: 'heartbeat',
+    marqueeSupport: true,
+    marqueeDescription: 'Shows current focus score and productivity state',
+    marqueeDescription: 'Focus score, productivity state, email & idle time',
     label: 'Focus Heartbeat',
     icon: '💓',
     component: FocusHeartbeatWidget,
@@ -32,6 +35,7 @@ const WIDGET_REGISTRY = [
   },
   {
     id: 'hub',
+    marqueeSupport: false,
     label: 'Tools',
     icon: '🛠',
     component: HubWidget,
@@ -42,6 +46,9 @@ const WIDGET_REGISTRY = [
   },
   {
     id: 'jira',
+    marqueeSupport: true,
+    marqueeDescription: 'Shows count of open JIRA tickets',
+    marqueeDescription: 'Current sprint ticket count and in-progress items',
     label: 'JIRA Tickets',
     icon: '🎫',
     component: EnhancedJiraWidget,
@@ -53,6 +60,9 @@ const WIDGET_REGISTRY = [
   },
   {
     id: 'timer',
+    marqueeSupport: true,
+    marqueeDescription: 'Shows active timer and tracked ticket',
+    marqueeDescription: 'Active timer countdown and tracked ticket',
     label: 'Focus Timer',
     icon: '⏱️',
     component: FocusTimerWidget,
@@ -63,6 +73,8 @@ const WIDGET_REGISTRY = [
   },
   {
     id: 'timezones',
+    marqueeSupport: false,
+    marqueeDescription: 'Pinned city times',
     label: 'World Clock',
     icon: '🌍',
     component: WorldTimezoneWidget,
@@ -73,6 +85,9 @@ const WIDGET_REGISTRY = [
   },
   {
     id: 'pinned',
+    marqueeSupport: true,
+    marqueeDescription: 'Shows count of flagged emails',
+    marqueeDescription: 'Flagged email count',
     label: 'Flagged Emails',
     icon: '📌',
     component: PinnedEmailWidget,
@@ -84,6 +99,9 @@ const WIDGET_REGISTRY = [
   },
   {
     id: 'spotify',
+    marqueeSupport: true,
+    marqueeDescription: 'Shows currently playing track and artist',
+    marqueeDescription: 'Now playing track and artist',
     label: 'Music',
     icon: '🎵',
     component: SpotifyWidget,
@@ -95,6 +113,9 @@ const WIDGET_REGISTRY = [
   },
   {
     id: 'outlook',
+    marqueeSupport: true,
+    marqueeDescription: 'Shows next upcoming calendar event',
+    marqueeDescription: 'Unread email count and next calendar event',
     label: 'Outlook',
     icon: '📧',
     component: OutlookWidget,
@@ -106,6 +127,7 @@ const WIDGET_REGISTRY = [
   },
   {
     id: 'linkedin',
+    marqueeSupport: false,
     label: 'LinkedIn',
     icon: '💼',
     component: LinkedInWidget,
@@ -117,6 +139,7 @@ const WIDGET_REGISTRY = [
   },
   {
     id: 'meetings',
+    marqueeSupport: false,
     label: 'Meeting Notes',
     icon: '🎥',
     component: MeetingNotesWidget,
@@ -128,6 +151,8 @@ const WIDGET_REGISTRY = [
   },
   {
     id: 'teams-recordings',
+    marqueeSupport: false,
+    marqueeDescription: 'Most recent recording name and date',
     label: 'Teams Recordings',
     icon: '🟣',
     component: TeamsRecordingsWidget,
@@ -139,6 +164,7 @@ const WIDGET_REGISTRY = [
   },
   {
     id: 'webex-recordings',
+    marqueeSupport: false,
     label: 'WebEx Recordings',
     icon: '🟢',
     component: null,
@@ -150,6 +176,7 @@ const WIDGET_REGISTRY = [
   },
   {
     id: 'zoom-recordings',
+    marqueeSupport: false,
     label: 'Zoom Recordings',
     icon: '🔵',
     component: null,
@@ -161,6 +188,7 @@ const WIDGET_REGISTRY = [
   },
   {
     id: 'gmeet-recordings',
+    marqueeSupport: false,
     label: 'Google Meet Recordings',
     icon: '🟡',
     component: null,
@@ -172,6 +200,9 @@ const WIDGET_REGISTRY = [
   },
   {
     id: 'stocks',
+    marqueeSupport: true,
+    marqueeDescription: 'Shows stock quotes with price and change %',
+    marqueeDescription: 'Stock prices with change percentages',
     label: 'Market Ticker',
     icon: '📈',
     component: StockTickerWidget,
@@ -183,6 +214,9 @@ const WIDGET_REGISTRY = [
   },
   {
     id: 'network',
+    marqueeSupport: true,
+    marqueeDescription: 'Shows connection type and latency',
+    marqueeDescription: 'Connection type and latency',
     label: 'Network Stats',
     icon: '📡',
     component: NetworkStatsWidget,
@@ -193,6 +227,9 @@ const WIDGET_REGISTRY = [
   },
   {
     id: 'ring',
+    marqueeSupport: true,
+    marqueeDescription: 'Shows last event from Ring cameras',
+    marqueeDescription: 'Last motion/doorbell event time',
     label: 'Ring',
     icon: '🔔',
     component: RingWidget,

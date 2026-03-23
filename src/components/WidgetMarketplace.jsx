@@ -7,11 +7,7 @@ import ENV from '../config/env';
 function loadEnabledWidgets() {
   try {
     const saved = JSON.parse(localStorage.getItem('cmd_widget_visibility'));
-    if (Array.isArray(saved)) {
-      const allIds = WIDGET_REGISTRY.map(w => w.id);
-      const missing = allIds.filter(id => !saved.includes(id));
-      return missing.length > 0 ? [...saved, ...missing] : saved;
-    }
+    if (Array.isArray(saved)) return saved;
   } catch {}
   return WIDGET_REGISTRY.map(w => w.id);
 }

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { AlertCircle, Bell, Calendar, Mail, RefreshCw } from 'lucide-react';
 import { fetchOutlookCalendar, fetchOutlookEmails, getConfig, getMockCalendar, getMockEmails } from '../utils/api';
 
-export default function OutlookWidget() {
+export default function OutlookWidget({ onMarqueeData }) {
   const [tab, setTab] = useState('calendar');
   const [emails, setEmails] = useState([]);
   const [events, setEvents] = useState([]);
@@ -15,6 +15,16 @@ export default function OutlookWidget() {
   const isConfigured = !!config.msGraphToken || !!config.msGraphRefreshToken;
 
   useEffect(() => { localStorage.setItem('cmd_cal_reminders', JSON.stringify(calReminders)); }, [calReminders]);
+
+  // Push marquee data
+  useEffect(() => {
+    if (!onMarqueeData) return;
+    const items = [];
+    const unread = emails.filter(e => !e.isRead).length;
+    if (unread > 0) items.push({ text: `${unread} unread`, color: '#60a5fa' });
+    if (events.length > 0) items.push({ text: `Next: ${events[0]?.title} @ ${events[0]?.time}`, color: '#e8e8ed' });
+    onMarqueeData(items);
+  }, [emails, events]);
 
   // Calendar reminder checker — every 30s, uses alert() to block
   useEffect(() => {
@@ -79,6 +89,22 @@ export default function OutlookWidget() {
     } else { setEvents(getMockCalendar()); }
     setLastRefresh(new Date()); setLoading(false);
   };
+
+  // Publish marquee data — next upcoming event
+  useEffect(() => {
+    if (!onMarqueeData) return;
+    const now = Date.now();
+    const upcoming = events.filter(e => e.startISO && new Date(e.startISO).getTime() > now);
+    if (upcoming.length > 0) {
+      const next = upcoming[0];
+      onMarqueeData([
+        { text: `Next: ${next.title}`, color: '#e8e8ed' },
+        { text: next.time, color: '#60a5fa' },
+      ]);
+    } else {
+      onMarqueeData([]);
+    }
+  }, [events]);
 
   const toggleReminder = (e) => {
     const id = e.title + '|' + e.startISO;
