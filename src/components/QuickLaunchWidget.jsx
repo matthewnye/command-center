@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Check, Plus, Settings, Zap } from 'lucide-react';
 import { getConfig } from '../utils/api';
 
@@ -19,9 +19,7 @@ function saveLaunches(l) { localStorage.setItem('cmd_launches', JSON.stringify(l
 export default function QuickLaunchWidget({ embedded }) {
   const [launches, setLaunches] = useState(loadLaunches);
   const [editing, setEditing] = useState(false);
-  const [editItem, setEditItem] = useState(null); // null = not editing, 'new' = adding, or id
-
-  useEffect(() => { saveLaunches(launches); }, [launches]);
+  const [editItem, setEditItem] = useState(null);
 
   const [formName, setFormName] = useState('');
   const [formUrl, setFormUrl] = useState('');
@@ -51,17 +49,35 @@ export default function QuickLaunchWidget({ embedded }) {
 
   const ICON_PICKS = ['◈','◆','▣','▪','⏱','⬡','★','♦','●','◎','⚡','🔗','🌐','📊','📧','💬','📝','🔍','🎯','💡','🏠','📁','🛠','🎨','📱','🖥','☁️','🔒','📈','🗂'];
 
+  const [formError, setFormError] = useState('');
+
   const saveItem = () => {
-    if (!formName.trim() || !formUrl.trim()) return;
+    setFormError('');
+    if (!formName.trim()) { setFormError('Name is required'); return; }
+    if (!formUrl.trim() || formUrl.trim() === 'https://') { setFormError('URL is required'); return; }
     if (editItem === 'new') {
-      setLaunches(prev => [...prev, { id: Date.now().toString(36), name: formName.trim(), url: formUrl.trim(), icon: formIcon, bg: formBg }]);
+      const newItem = { id: Date.now().toString(36), name: formName.trim(), url: formUrl.trim(), icon: formIcon, bg: formBg };
+      setLaunches(prev => {
+        const next = [...prev, newItem];
+        // Save immediately rather than relying on useEffect
+        saveLaunches(next);
+        return next;
+      });
     } else {
-      setLaunches(prev => prev.map(l => l.id === editItem ? { ...l, name: formName.trim(), url: formUrl.trim(), icon: formIcon, bg: formBg } : l));
+      setLaunches(prev => {
+        const next = prev.map(l => l.id === editItem ? { ...l, name: formName.trim(), url: formUrl.trim(), icon: formIcon, bg: formBg } : l);
+        saveLaunches(next);
+        return next;
+      });
     }
     setEditItem(null);
   };
 
-  const removeItem = (id) => setLaunches(prev => prev.filter(l => l.id !== id));
+  const removeItem = (id) => setLaunches(prev => {
+    const next = prev.filter(l => l.id !== id);
+    saveLaunches(next);
+    return next;
+  });
 
   const innerContent = (
     <>
@@ -100,9 +116,10 @@ export default function QuickLaunchWidget({ embedded }) {
                 ))}
               </div>
             </div>
-            <div style={{ display: 'flex', gap: 6 }}>
+            <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
               <button className="btn btn-accent btn-sm" onClick={saveItem}><Check size={11} /> {editItem === 'new' ? 'Add' : 'Save'}</button>
               <button className="btn btn-sm" onClick={cancelEdit}>Cancel</button>
+              {formError && <span style={{ fontSize: '0.7rem', color: 'var(--danger, #f87171)' }}>{formError}</span>}
             </div>
           </div>
         )}
