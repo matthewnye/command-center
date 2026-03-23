@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { AlertCircle, Bell, Calendar, Mail, RefreshCw } from 'lucide-react';
+import { AlertCircle, Bell, Calendar, Mail, RefreshCw, Video } from 'lucide-react';
 import { fetchOutlookCalendar, fetchOutlookEmails, getConfig, getMockCalendar, getMockEmails } from '../utils/api';
+import TeamsRecordingsWidget from './TeamsRecordingsWidget';
 
 export default function OutlookWidget({ onMarqueeData }) {
   const [tab, setTab] = useState('calendar');
@@ -115,7 +116,7 @@ export default function OutlookWidget({ onMarqueeData }) {
   return (
     <div className="widget">
       <div className="widget-header">
-        <div className="widget-title">{tab === 'email' ? <Mail className="icon" /> : <Calendar className="icon" />} Outlook {!isConfigured && <span className="badge badge-warning">Demo</span>}</div>
+        <div className="widget-title">{tab === 'email' ? <Mail className="icon" /> : tab === 'recordings' ? <Video className="icon" /> : <Calendar className="icon" />} Outlook {!isConfigured && <span className="badge badge-warning">Demo</span>}</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           {lastRefresh && <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>{fmtRefresh(lastRefresh)}</span>}
           <button className="btn btn-sm" onClick={loadData} disabled={loading}><RefreshCw size={12} className={loading ? 'spin' : ''} /></button>
@@ -125,7 +126,12 @@ export default function OutlookWidget({ onMarqueeData }) {
         <div className="tab-bar">
           <button className={tab === 'calendar' ? 'active' : ''} onClick={() => setTab('calendar')}>Calendar</button>
           <button className={tab === 'email' ? 'active' : ''} onClick={() => setTab('email')}>Inbox</button>
+          <button className={tab === 'recordings' ? 'active' : ''} onClick={() => setTab('recordings')}>
+            <Video size={11} style={{ verticalAlign: -2, marginRight: 3 }} />Recordings
+          </button>
         </div>
+
+        {tab === 'recordings' && <TeamsRecordingsWidget embedded />}
 
         {tab === 'calendar' && events.map((e, i) => {
           const id = e.title + '|' + e.startISO;

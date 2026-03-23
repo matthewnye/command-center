@@ -173,7 +173,7 @@ export default function App() {
         <div className="app-logo">
           <span className="dot"></span>
           <span>Command Center</span>
-          <span style={{ fontSize: '0.55rem', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', marginLeft: 6, opacity: 0.5 }}>v26c</span>
+          <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', marginLeft: 6, opacity: 0.5 }}>v27</span>
         </div>
         <div className="header-actions">
           <span className="header-time">{formatDate(time)} — {formatTime(time)}</span>

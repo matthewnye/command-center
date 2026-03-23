@@ -15,7 +15,6 @@ import MeetingNotesWidget from '../components/MeetingNotesWidget';
 import OutlookWidget from '../components/OutlookWidget';
 import StockTickerWidget from '../components/StockTickerWidget';
 import NetworkStatsWidget from '../components/NetworkStatsWidget';
-import TeamsRecordingsWidget from '../components/TeamsRecordingsWidget';
 import RingWidget from '../components/RingWidget';
 
 const WIDGET_REGISTRY = [
@@ -120,7 +119,7 @@ const WIDGET_REGISTRY = [
     icon: '📧',
     component: OutlookWidget,
     category: 'communication',
-    description: 'Inbox emails and 3-day calendar view. Meeting links, drag events to Tasks, calendar reminders.',
+    description: 'Inbox emails, 3-day calendar view, and Teams meeting recordings. Meeting links, drag events to Tasks, calendar reminders.',
     requires: ['msGraphToken'],
     requiresLabel: 'Microsoft Graph token',
     status: 'stable',
@@ -148,19 +147,6 @@ const WIDGET_REGISTRY = [
     requires: [],
     requiresLabel: 'Teams/WebEx integration (coming soon)',
     status: 'coming-soon',
-  },
-  {
-    id: 'teams-recordings',
-    marqueeSupport: false,
-    marqueeDescription: 'Most recent recording name and date',
-    label: 'Teams Recordings',
-    icon: '🟣',
-    component: TeamsRecordingsWidget,
-    category: 'communication',
-    description: 'Browse and play your most recent Microsoft Teams meeting recordings from OneDrive.',
-    requires: ['msGraphToken'],
-    requiresLabel: 'Microsoft Graph token with Files.Read scope',
-    status: 'stable',
   },
   {
     id: 'webex-recordings',

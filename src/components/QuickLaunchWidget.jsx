@@ -20,6 +20,8 @@ export default function QuickLaunchWidget({ embedded }) {
   const [launches, setLaunches] = useState(loadLaunches);
   const [editing, setEditing] = useState(false);
   const [editItem, setEditItem] = useState(null);
+  const [dragIdx, setDragIdx] = useState(null);
+  const [dragOverIdx, setDragOverIdx] = useState(null);
 
   const [formName, setFormName] = useState('');
   const [formUrl, setFormUrl] = useState('');
@@ -75,6 +77,21 @@ export default function QuickLaunchWidget({ embedded }) {
     setLaunches(next);
   };
 
+  const handleDragStart = (idx) => setDragIdx(idx);
+  const handleDragOver = (e, idx) => { e.preventDefault(); setDragOverIdx(idx); };
+  const handleDrop = (targetIdx) => {
+    if (dragIdx == null || dragIdx === targetIdx) { setDragIdx(null); setDragOverIdx(null); return; }
+    const current = loadLaunches();
+    const next = [...current];
+    const [moved] = next.splice(dragIdx, 1);
+    next.splice(targetIdx, 0, moved);
+    saveLaunches(next);
+    setLaunches(next);
+    setDragIdx(null);
+    setDragOverIdx(null);
+  };
+  const handleDragEnd = () => { setDragIdx(null); setDragOverIdx(null); };
+
   const innerContent = (
     <>
       {/* Edit controls */}
@@ -121,8 +138,14 @@ export default function QuickLaunchWidget({ embedded }) {
         )}
 
         <div className="launch-grid">
-          {launches.map(l => (
-            <div key={l.id} style={{ position: 'relative' }}>
+          {launches.map((l, idx) => (
+            <div key={l.id} style={{ position: 'relative', opacity: dragIdx === idx ? 0.4 : 1, transform: dragOverIdx === idx ? 'scale(1.05)' : 'none', transition: 'transform 0.15s, opacity 0.15s' }}
+              draggable
+              onDragStart={() => handleDragStart(idx)}
+              onDragOver={(e) => handleDragOver(e, idx)}
+              onDrop={() => handleDrop(idx)}
+              onDragEnd={handleDragEnd}
+            >
               <a
                 className="launch-card"
                 href={l.url}

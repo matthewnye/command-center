@@ -73,7 +73,7 @@ function cleanRecordingName(name) {
 
 // ── Component ──
 
-export default function TeamsRecordingsWidget() {
+export default function TeamsRecordingsWidget({ embedded }) {
   const [recordings, setRecordings] = useState([]);
   const [loading, setLoading] = useState(false);
   const [lastRefresh, setLastRefresh] = useState(null);
@@ -143,6 +143,88 @@ export default function TeamsRecordingsWidget() {
 
   const fmtRefresh = (d) => d ? d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '';
 
+  const innerContent = (
+    <>
+      {!isConfigured && (
+        <div style={{ padding: 16, textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.82rem' }}>
+          <Video size={24} style={{ opacity: 0.3, marginBottom: 8, display: 'block', margin: '0 auto 8px' }} />
+          Connect Microsoft Graph in the Marketplace to view your Teams recordings.
+        </div>
+      )}
+
+      {isConfigured && error === 'permissions' && (
+        <div style={{ padding: 12, background: 'var(--warning-dim)', borderRadius: 'var(--radius-sm)', fontSize: '0.78rem', color: 'var(--warning)' }}>
+          <AlertCircle size={12} style={{ display: 'inline', verticalAlign: -2 }} /> Need additional permissions. Re-authorize Microsoft with Files.Read scope in the Marketplace.
+        </div>
+      )}
+
+      {isConfigured && error === 'empty' && (
+        <div style={{ padding: 16, textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.82rem' }}>
+          <FileVideo size={24} style={{ opacity: 0.3, display: 'block', margin: '0 auto 8px' }} />
+          No recordings found in your OneDrive Recordings folder.
+        </div>
+      )}
+
+      {isConfigured && recordings.length > 0 && (
+        <>
+          {recordings.length > 5 && (
+            <div style={{ position: 'relative', marginBottom: 8 }}>
+              <Search size={12} style={{ position: 'absolute', left: 8, top: 8, color: 'var(--text-muted)' }} />
+              <input type="text" placeholder="Search recordings..." value={search} onChange={e => setSearch(e.target.value)}
+                style={{ paddingLeft: 28, fontSize: '0.78rem', padding: '5px 8px 5px 28px' }} />
+            </div>
+          )}
+          <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginBottom: 6, fontFamily: 'var(--font-mono)' }}>
+            {recordings.length} recording{recordings.length !== 1 ? 's' : ''}
+          </div>
+          {filtered.map(r => (
+            <a key={r.id} href={r.url} target="_blank" rel="noreferrer"
+              style={{
+                display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px',
+                background: 'var(--bg-input)', borderRadius: 'var(--radius-sm)',
+                marginBottom: 4, textDecoration: 'none', color: 'inherit',
+                transition: 'background 0.15s', cursor: 'pointer',
+              }}
+              onMouseEnter={e => e.currentTarget.style.background = 'var(--bg-elevated)'}
+              onMouseLeave={e => e.currentTarget.style.background = 'var(--bg-input)'}
+            >
+              <div style={{
+                width: 32, height: 32, borderRadius: 6,
+                background: 'linear-gradient(135deg, #7b83eb, #5b5fc7)',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                flexShrink: 0,
+              }}>
+                <Play size={14} style={{ color: 'white', marginLeft: 1 }} />
+              </div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: '0.82rem', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {r.name}
+                </div>
+                <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', display: 'flex', gap: 8, marginTop: 2 }}>
+                  <span><Clock size={9} style={{ verticalAlign: -1 }} /> {formatDate(r.modified || r.created)}</span>
+                  <span>{formatSize(r.size)}</span>
+                  {r.folder && r.folder !== 'Recordings' && <span style={{ opacity: 0.6 }}>📁 {r.folder}</span>}
+                </div>
+              </div>
+              <ExternalLink size={12} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
+            </a>
+          ))}
+          {filtered.length === 0 && search && (
+            <div style={{ textAlign: 'center', padding: 12, color: 'var(--text-muted)', fontSize: '0.78rem' }}>No recordings match "{search}"</div>
+          )}
+        </>
+      )}
+
+      {loading && recordings.length === 0 && (
+        <div style={{ textAlign: 'center', padding: 20, color: 'var(--text-muted)', fontSize: '0.82rem' }}>
+          Loading recordings...
+        </div>
+      )}
+    </>
+  );
+
+  if (embedded) return innerContent;
+
   return (
     <div className="widget">
       <div className="widget-header">
@@ -155,81 +237,7 @@ export default function TeamsRecordingsWidget() {
         </div>
       </div>
       <div className="widget-body">
-        {!isConfigured && (
-          <div style={{ padding: 16, textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.82rem' }}>
-            <Video size={24} style={{ opacity: 0.3, marginBottom: 8, display: 'block', margin: '0 auto 8px' }} />
-            Connect Microsoft Graph in the Marketplace to view your Teams recordings.
-          </div>
-        )}
-
-        {isConfigured && error === 'permissions' && (
-          <div style={{ padding: 12, background: 'var(--warning-dim)', borderRadius: 'var(--radius-sm)', fontSize: '0.78rem', color: 'var(--warning)' }}>
-            <AlertCircle size={12} style={{ display: 'inline', verticalAlign: -2 }} /> Need additional permissions. Re-authorize Microsoft with Files.Read scope in the Marketplace.
-          </div>
-        )}
-
-        {isConfigured && error === 'empty' && (
-          <div style={{ padding: 16, textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.82rem' }}>
-            <FileVideo size={24} style={{ opacity: 0.3, display: 'block', margin: '0 auto 8px' }} />
-            No recordings found in your OneDrive Recordings folder.
-          </div>
-        )}
-
-        {isConfigured && recordings.length > 0 && (
-          <>
-            {recordings.length > 5 && (
-              <div style={{ position: 'relative', marginBottom: 8 }}>
-                <Search size={12} style={{ position: 'absolute', left: 8, top: 8, color: 'var(--text-muted)' }} />
-                <input type="text" placeholder="Search recordings..." value={search} onChange={e => setSearch(e.target.value)}
-                  style={{ paddingLeft: 28, fontSize: '0.78rem', padding: '5px 8px 5px 28px' }} />
-              </div>
-            )}
-            <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginBottom: 6, fontFamily: 'var(--font-mono)' }}>
-              {recordings.length} recording{recordings.length !== 1 ? 's' : ''}
-            </div>
-            {filtered.map(r => (
-              <a key={r.id} href={r.url} target="_blank" rel="noreferrer"
-                style={{
-                  display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px',
-                  background: 'var(--bg-input)', borderRadius: 'var(--radius-sm)',
-                  marginBottom: 4, textDecoration: 'none', color: 'inherit',
-                  transition: 'background 0.15s', cursor: 'pointer',
-                }}
-                onMouseEnter={e => e.currentTarget.style.background = 'var(--bg-elevated)'}
-                onMouseLeave={e => e.currentTarget.style.background = 'var(--bg-input)'}
-              >
-                <div style={{
-                  width: 32, height: 32, borderRadius: 6,
-                  background: 'linear-gradient(135deg, #7b83eb, #5b5fc7)',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  flexShrink: 0,
-                }}>
-                  <Play size={14} style={{ color: 'white', marginLeft: 1 }} />
-                </div>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: '0.82rem', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {r.name}
-                  </div>
-                  <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', display: 'flex', gap: 8, marginTop: 2 }}>
-                    <span><Clock size={9} style={{ verticalAlign: -1 }} /> {formatDate(r.modified || r.created)}</span>
-                    <span>{formatSize(r.size)}</span>
-                    {r.folder && r.folder !== 'Recordings' && <span style={{ opacity: 0.6 }}>📁 {r.folder}</span>}
-                  </div>
-                </div>
-                <ExternalLink size={12} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
-              </a>
-            ))}
-            {filtered.length === 0 && search && (
-              <div style={{ textAlign: 'center', padding: 12, color: 'var(--text-muted)', fontSize: '0.78rem' }}>No recordings match "{search}"</div>
-            )}
-          </>
-        )}
-
-        {loading && recordings.length === 0 && (
-          <div style={{ textAlign: 'center', padding: 20, color: 'var(--text-muted)', fontSize: '0.82rem' }}>
-            Loading recordings...
-          </div>
-        )}
+        {innerContent}
       </div>
     </div>
   );

@@ -633,11 +633,14 @@ textarea { resize: vertical; min-height: 60px; }
 .calendar-event:last-child { border-bottom: none; }
 
 .calendar-time-block {
-  min-width: 56px;
+  width: 100px;
+  min-width: 100px;
+  flex-shrink: 0;
   font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   color: var(--text-secondary);
   padding-top: 2px;
+  text-align: right;
 }
 
 .calendar-event-bar {
