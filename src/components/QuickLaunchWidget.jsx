@@ -55,29 +55,25 @@ export default function QuickLaunchWidget({ embedded }) {
     setFormError('');
     if (!formName.trim()) { setFormError('Name is required'); return; }
     if (!formUrl.trim() || formUrl.trim() === 'https://') { setFormError('URL is required'); return; }
+    // Read fresh from localStorage, modify, save, then update state
+    const current = loadLaunches();
+    let next;
     if (editItem === 'new') {
-      const newItem = { id: Date.now().toString(36), name: formName.trim(), url: formUrl.trim(), icon: formIcon, bg: formBg };
-      setLaunches(prev => {
-        const next = [...prev, newItem];
-        // Save immediately rather than relying on useEffect
-        saveLaunches(next);
-        return next;
-      });
+      next = [...current, { id: Date.now().toString(36), name: formName.trim(), url: formUrl.trim(), icon: formIcon, bg: formBg }];
     } else {
-      setLaunches(prev => {
-        const next = prev.map(l => l.id === editItem ? { ...l, name: formName.trim(), url: formUrl.trim(), icon: formIcon, bg: formBg } : l);
-        saveLaunches(next);
-        return next;
-      });
+      next = current.map(l => l.id === editItem ? { ...l, name: formName.trim(), url: formUrl.trim(), icon: formIcon, bg: formBg } : l);
     }
+    saveLaunches(next);
+    setLaunches(next);
     setEditItem(null);
   };
 
-  const removeItem = (id) => setLaunches(prev => {
-    const next = prev.filter(l => l.id !== id);
+  const removeItem = (id) => {
+    const current = loadLaunches();
+    const next = current.filter(l => l.id !== id);
     saveLaunches(next);
-    return next;
-  });
+    setLaunches(next);
+  };
 
   const innerContent = (
     <>

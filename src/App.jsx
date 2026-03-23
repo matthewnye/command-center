@@ -138,20 +138,18 @@ export default function App() {
       {marqueeItems.length > 0 && (
         <div style={{
           background: '#0d0d14', borderBottom: '1px solid rgba(110,231,183,0.1)',
-          height: 28, overflow: 'hidden', position: 'relative', width: '100%',
+          height: 28, overflow: 'hidden', position: 'relative', width: '100vw',
         }}>
           <div style={{
             display: 'inline-flex', alignItems: 'center', gap: 8,
-            whiteSpace: 'nowrap',
+            whiteSpace: 'nowrap', height: '100%',
             animation: `marquee-scroll ${marqueeSpeed}s linear infinite`,
-            position: 'absolute', left: '100%', top: 0, height: '100%',
           }}>
             {/* Render twice for seamless loop */}
             {[0, 1].map(pass => (
-              <span key={pass} style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+              <span key={pass} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, paddingLeft: pass === 0 ? '100vw' : '60px' }}>
                 {marqueeItems.map((item, idx) => (
                   <span key={`${pass}-${idx}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                    {/* Widget icon separator */}
                     {(idx > 0 || pass > 0) && <span style={{ color: '#333', margin: '0 12px', fontSize: '0.65rem' }}>│</span>}
                     <span style={{ fontSize: '0.8rem' }}>{item.icon}</span>
                     {item.segments.map((seg, si) => (
@@ -175,6 +173,7 @@ export default function App() {
         <div className="app-logo">
           <span className="dot"></span>
           <span>Command Center</span>
+          <span style={{ fontSize: '0.55rem', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', marginLeft: 6, opacity: 0.5 }}>v26c</span>
         </div>
         <div className="header-actions">
           <span className="header-time">{formatDate(time)} — {formatTime(time)}</span>
