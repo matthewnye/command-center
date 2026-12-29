@@ -22,7 +22,7 @@ export default async function handler(req, res) {
         client_secret: CLIENT_SECRET,
         code,
         redirect_uri: REDIRECT_URI,
-        scope: 'Mail.Read Calendars.Read User.Read offline_access',
+        scope: 'Mail.Read Calendars.Read User.Read Files.Read OnlineMeetings.Read offline_access',
       }).toString(),
     });
 

@@ -92,6 +92,8 @@ export default function SpotifyWidget({ onNowPlaying, onControls }) {
   const [nowPlaying, setNowPlaying] = useState(MOCK_NOW_PLAYING);
   const [isPlaying, setIsPlaying] = useState(true);
   const [page, setPage] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
+  const [tracksError, setTracksError] = useState('');
   const [loading, setLoading] = useState(false);
   const [deviceError, setDeviceError] = useState(false);
   const [playlistSearch, setPlaylistSearch] = useState('');
@@ -136,20 +138,27 @@ export default function SpotifyWidget({ onNowPlaying, onControls }) {
   const loadTracks = useCallback(async (playlistId, offset = 0) => {
     if (!isConfigured) { setTracks(MOCK_TRACKS); return; }
     setLoading(true);
+    setTracksError('');
     const token = getConfig().spotifyToken;
     
-    // Try /playlists/{id}/tracks first
-    let result = await spotifyFetch(`/playlists/${playlistId}/tracks?limit=${PAGE_SIZE}&offset=${offset}`, token);
-    
-    let parsed = extractTracks(result.data);
-    
-    // If no tracks, try the full playlist endpoint
-    if (parsed.length === 0) {
-      const fullResult = await spotifyFetch(`/playlists/${playlistId}`, token);
-      parsed = extractTracks(fullResult.data?.tracks || fullResult.data);
+    // Spotify replaced /playlists/{id}/tracks with /playlists/{id}/items in February 2026
+    const result = await spotifyFetch(`/playlists/${playlistId}/items?limit=${PAGE_SIZE}&offset=${offset}`, token);
+
+    if (result.ok) {
+      setTracks(extractTracks(result.data));
+      setHasMore(!!result.data?.next);
+    } else {
+      // Fall back to the full playlist, which returns up to 100 tracks at once
+      const full = await spotifyFetch(`/playlists/${playlistId}`, getConfig().spotifyToken);
+      const all = full.ok ? extractTracks(full.data) : [];
+      setTracks(all.slice(offset, offset + PAGE_SIZE));
+      setHasMore(all.length > offset + PAGE_SIZE);
+      if (!full.ok) {
+        setTracksError(result.status === 404
+          ? 'Spotify does not share the tracks of its own playlists. You can still play it.'
+          : `Spotify error ${result.status || ''}: ${result.data?.error?.message || result.error || 'could not load tracks'}`);
+      }
     }
-    
-    setTracks(parsed);
     setLoading(false);
   }, [isConfigured]);
 
@@ -158,8 +167,8 @@ export default function SpotifyWidget({ onNowPlaying, onControls }) {
     if (!data) return [];
     
     function parseItem(raw, i) {
-      // Spotify uses different keys: "track" on /tracks endpoint, "item" on full playlist
-      const t = raw?.track || raw?.item || raw;
+      // "item" is the current key; "track" is deprecated
+      const t = raw?.item || raw?.track || raw;
       if (!t || !t.name) return null;
       return {
         id: t.id || `t${i}`,
@@ -623,7 +632,7 @@ export default function SpotifyWidget({ onNowPlaying, onControls }) {
             )}
             {!loading && tracks.length === 0 && (
               <div style={{ textAlign: 'center', padding: 20, color: 'var(--warning)', fontSize: '0.82rem' }}>
-                No tracks loaded. Check browser console (F12) for details.
+                {tracksError || 'No tracks in this playlist.'}
               </div>
             )}
             {/* Pagination */}
@@ -634,7 +643,7 @@ export default function SpotifyWidget({ onNowPlaying, onControls }) {
               <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
                 Page {page + 1}
               </span>
-              <button className="btn btn-sm" onClick={() => changePage(1)} disabled={tracks.length < PAGE_SIZE} style={{ fontSize: '0.72rem' }}>
+              <button className="btn btn-sm" onClick={() => changePage(1)} disabled={!hasMore} style={{ fontSize: '0.72rem' }}>
                 Next <ChevronRight size={12} />
               </button>
             </div>

@@ -1,10 +1,8 @@
-export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+import { isSameOrigin } from './_guard.js';
 
-  if (req.method === 'OPTIONS') return res.status(200).end();
+export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(200).json({ ok: false, error: 'Method not allowed' });
+  if (!isSameOrigin(req)) return res.status(200).json({ ok: false, status: 403, error: 'Forbidden' });
 
   const { refresh_token } = req.body || {};
   if (!refresh_token) return res.status(200).json({ ok: false, error: 'Missing refresh_token' });

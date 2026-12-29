@@ -15,7 +15,6 @@ import MeetingNotesWidget from '../components/MeetingNotesWidget';
 import OutlookWidget from '../components/OutlookWidget';
 import StockTickerWidget from '../components/StockTickerWidget';
 import NetworkStatsWidget from '../components/NetworkStatsWidget';
-import RingWidget from '../components/RingWidget';
 
 const WIDGET_REGISTRY = [
   {
@@ -211,20 +210,6 @@ const WIDGET_REGISTRY = [
     requires: [],
     status: 'stable',
   },
-  {
-    id: 'ring',
-    marqueeSupport: true,
-    marqueeDescription: 'Shows last event from Ring cameras',
-    marqueeDescription: 'Last motion/doorbell event time',
-    label: 'Ring',
-    icon: '🔔',
-    component: RingWidget,
-    category: 'smart-home',
-    description: 'Ring doorbell and camera feed. View devices, battery status, motion events, and doorbell activity. Supports 2FA login.',
-    requires: ['ringToken'],
-    requiresLabel: 'Ring account (login with email/password + 2FA)',
-    status: 'stable',
-  },
 ];
 
 // Category metadata
@@ -234,7 +219,6 @@ export const CATEGORIES = {
   'project-management': { label: 'Project Management', icon: '📋', color: '#c084fc' },
   'entertainment': { label: 'Entertainment', icon: '🎭', color: '#fb923c' },
   'finance': { label: 'Finance', icon: '💰', color: '#fbbf24' },
-  'smart-home': { label: 'Smart Home', icon: '🏠', color: '#f472b6' },
   'utilities': { label: 'Utilities', icon: '🔧', color: '#8888a0' },
 };
 
