@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AlertCircle, Bell, Calendar, Mail, RefreshCw, Video } from 'lucide-react';
-import { fetchOutlookCalendar, fetchOutlookEmails, getConfig, getMockCalendar, getMockEmails } from '../utils/api';
+import { fetchOutlookCalendar, fetchOutlookEmails, getMockCalendar, getMockEmails } from '../utils/api';
+import { isMsConnected, MS_LOGIN_URL } from '../utils/microsoft';
 import TeamsRecordingsWidget from './TeamsRecordingsWidget';
 
 export default function OutlookWidget({ onMarqueeData }) {
@@ -12,8 +13,7 @@ export default function OutlookWidget({ onMarqueeData }) {
   const [calReminders, setCalReminders] = useState(() => {
     try { return JSON.parse(localStorage.getItem('cmd_cal_reminders')) || {}; } catch { return {}; }
   });
-  const config = getConfig();
-  const isConfigured = !!config.msGraphToken || !!config.msGraphRefreshToken;
+  const isConfigured = isMsConnected();
 
   useEffect(() => { localStorage.setItem('cmd_cal_reminders', JSON.stringify(calReminders)); }, [calReminders]);
 
@@ -57,12 +57,11 @@ export default function OutlookWidget({ onMarqueeData }) {
   useEffect(() => { loadData(); }, []);
 
   const loadData = async () => {
-    const cfg = getConfig();
-    if (!cfg.msGraphToken && !cfg.msGraphRefreshToken) {
+    if (!isConfigured) {
       setEmails(getMockEmails()); setEvents(getMockCalendar()); return;
     }
     setLoading(true);
-    const [emailData, calData] = await Promise.all([fetchOutlookEmails(cfg), fetchOutlookCalendar(cfg)]);
+    const [emailData, calData] = await Promise.all([fetchOutlookEmails(), fetchOutlookCalendar()]);
     if (emailData) {
       setEmails(emailData.map(e => ({
         from: e.from?.emailAddress?.name || e.from?.emailAddress?.address || 'Unknown',
@@ -70,7 +69,7 @@ export default function OutlookWidget({ onMarqueeData }) {
         time: new Date(e.receivedDateTime).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }),
         isRead: e.isRead,
       })));
-    } else { setEmails(getMockEmails()); }
+    }
     if (calData) {
       setEvents(calData.map(e => {
         const d = new Date(e.start?.dateTime + 'Z');
@@ -87,7 +86,7 @@ export default function OutlookWidget({ onMarqueeData }) {
           duration: '', location: e.location?.displayName || '', meetingUrl, color: 'var(--info)',
         };
       }));
-    } else { setEvents(getMockCalendar()); }
+    }
     setLastRefresh(new Date()); setLoading(false);
   };
 
@@ -166,7 +165,7 @@ export default function OutlookWidget({ onMarqueeData }) {
 
         {!isConfigured && (
           <div style={{ marginTop: 12, padding: 10, background: 'var(--warning-dim)', borderRadius: 'var(--radius-sm)', fontSize: '0.78rem', color: 'var(--warning)' }}>
-            <AlertCircle size={12} style={{ display: 'inline', verticalAlign: -2 }} /> Connect Microsoft Graph API in Settings for live data
+            <AlertCircle size={12} style={{ display: 'inline', verticalAlign: -2 }} /> <a href={MS_LOGIN_URL} style={{ color: 'inherit', fontWeight: 600 }}>Sign in with Microsoft</a> for live data
           </div>
         )}
       </div>

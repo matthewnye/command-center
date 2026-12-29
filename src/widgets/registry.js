@@ -3,6 +3,7 @@
 // To add a new widget: create a component file, then add an entry here.
 // The marketplace UI reads from this registry to show available plugins.
 
+import MorningBrief from '../components/MorningBrief';
 import FocusHeartbeatWidget from '../components/FocusHeartbeat';
 import HubWidget from '../components/HubWidget';
 import EnhancedJiraWidget from '../components/EnhancedJira';
@@ -17,6 +18,18 @@ import StockTickerWidget from '../components/StockTickerWidget';
 import NetworkStatsWidget from '../components/NetworkStatsWidget';
 
 const WIDGET_REGISTRY = [
+  {
+    id: 'brief',
+    marqueeSupport: false,
+    label: 'Morning Brief',
+    icon: '🌅',
+    component: MorningBrief,
+    category: 'productivity',
+    description: 'Each morning, finds what is still open in your mail and calendar: replies you owe, promises you made, people you are waiting on, and meetings to prepare for.',
+    requires: ['microsoft'],
+    requiresLabel: 'Microsoft sign-in',
+    status: 'stable',
+  },
   {
     id: 'heartbeat',
     marqueeSupport: true,
@@ -91,8 +104,8 @@ const WIDGET_REGISTRY = [
     component: PinnedEmailWidget,
     category: 'communication',
     description: 'Outlook flagged emails. Drag to Tasks to create action items.',
-    requires: ['msGraphToken'],
-    requiresLabel: 'Microsoft Graph token',
+    requires: ['microsoft'],
+    requiresLabel: 'Microsoft sign-in',
     status: 'stable',
   },
   {
@@ -119,8 +132,8 @@ const WIDGET_REGISTRY = [
     component: OutlookWidget,
     category: 'communication',
     description: 'Inbox emails, 3-day calendar view, and Teams meeting recordings. Meeting links, drag events to Tasks, calendar reminders.',
-    requires: ['msGraphToken'],
-    requiresLabel: 'Microsoft Graph token',
+    requires: ['microsoft'],
+    requiresLabel: 'Microsoft sign-in',
     status: 'stable',
   },
   {

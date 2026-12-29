@@ -1,12 +1,17 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Settings, X, LayoutGrid, ShoppingBag, TrendingUp, TrendingDown } from 'lucide-react';
 import { requestNotificationPermission, restoreReminders } from './utils/notifications';
+import { loadMsStatus } from './utils/microsoft';
 import WIDGET_REGISTRY from './widgets/registry';
 import SettingsPanel from './components/SettingsPanel';
 import WidgetMarketplace from './components/WidgetMarketplace';
 import EditModeBar, { loadWidgetVisibility, saveWidgetVisibility, loadWidgetOrder, saveWidgetOrder, loadMarqueeWidgets, saveMarqueeWidgets } from './components/EditModeBar';
 
 export default function App() {
+  // Widgets wait for this, so they know whether to load real mail and calendar data
+  const [msReady, setMsReady] = useState(false);
+  useEffect(() => { loadMsStatus().finally(() => setMsReady(true)); }, []);
+
   const [showSettings, setShowSettings] = useState(false);
   const [showMarketplace, setShowMarketplace] = useState(false);
   const [editMode, setEditMode] = useState(false);
@@ -172,7 +177,7 @@ export default function App() {
         <div className="app-logo">
           <span className="dot"></span>
           <span>Command Center</span>
-          <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', marginLeft: 6, opacity: 0.5 }}>v28</span>
+          <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', marginLeft: 6, opacity: 0.5 }}>v29</span>
         </div>
         <div className="header-actions">
           <span className="header-time">{formatDate(time)} — {formatTime(time)}</span>
@@ -193,7 +198,7 @@ export default function App() {
       </header>
 
       <main className="dashboard">
-        {activeWidgets.map(w => {
+        {msReady && activeWidgets.map(w => {
           const Component = w.component;
           const props = widgetProps[w.id] || {};
           return <Component key={w.id} {...props} />;

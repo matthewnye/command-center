@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react';
 import { Search, Check, X, ChevronDown, ChevronRight, ExternalLink, Zap, Settings } from 'lucide-react';
 import WIDGET_REGISTRY, { CATEGORIES } from '../widgets/registry';
 import { getConfig, saveConfig } from '../utils/api';
+import { isMsConnected, MS_LOGIN_URL } from '../utils/microsoft';
 import ENV from '../config/env';
 
 function loadEnabledWidgets() {
@@ -21,7 +22,7 @@ function saveEnabledWidgets(ids) {
 function getConnectionStatus(widget, config) {
   if (!widget.requires || widget.requires.length === 0) return 'no-auth';
   if (widget.status === 'coming-soon') return 'coming-soon';
-  const allPresent = widget.requires.every(key => !!config[key]);
+  const allPresent = widget.requires.every(key => (key === 'microsoft' ? isMsConnected() : !!config[key]));
   return allPresent ? 'connected' : 'not-connected';
 }
 
@@ -37,7 +38,7 @@ const STATUS_LABELS = {
 function getAuthAction(widget) {
   const id = widget.id;
   if (id === 'spotify') return { label: 'Connect Spotify', url: ENV.SPOTIFY_AUTH_URL };
-  if (id === 'outlook' || id === 'pinned' || id === 'teams-recordings') return { label: 'Connect Microsoft', url: ENV.MS_AUTH_URL };
+  if (id === 'brief' || id === 'outlook' || id === 'pinned') return { label: 'Sign in with Microsoft', url: MS_LOGIN_URL, sameTab: true };
   if (id === 'heartbeat' || id === 'rescuetime') return { label: 'Get API Key', url: 'https://www.rescuetime.com/anapi/manage' };
   if (id === 'jira') return { label: 'Get JIRA Token', url: 'https://id.atlassian.com/manage-profile/security/api-tokens' };
   if (id === 'stocks') return { label: 'Get Free API Key', url: 'https://finnhub.io/register' };
@@ -60,24 +61,12 @@ const CONFIG_FIELDS = {
     { key: 'jiraAccountId', label: 'Account ID (for Tempo)', type: 'text', placeholder: 'Atlassian Account ID' },
     { key: 'tempoToken', label: 'Tempo API Token', type: 'password', placeholder: 'Tempo API token (optional)' },
   ],
-  outlook: [
-    { key: 'msGraphToken', label: 'Access Token', type: 'password', placeholder: 'MS Graph access token' },
-    { key: 'msGraphRefreshToken', label: 'Refresh Token', type: 'password', placeholder: 'MS Graph refresh token' },
-  ],
-  pinned: [
-    { key: 'msGraphToken', label: 'Access Token', type: 'password', placeholder: 'MS Graph access token' },
-    { key: 'msGraphRefreshToken', label: 'Refresh Token', type: 'password', placeholder: 'MS Graph refresh token' },
-  ],
   spotify: [
     { key: 'spotifyToken', label: 'Access Token', type: 'password', placeholder: 'Spotify access token' },
     { key: 'spotifyRefreshToken', label: 'Refresh Token', type: 'password', placeholder: 'Spotify refresh token' },
   ],
   stocks: [
     { key: 'finnhubKey', label: 'Finnhub API Key', type: 'password', placeholder: 'Free API key from finnhub.io' },
-  ],
-  'teams-recordings': [
-    { key: 'msGraphToken', label: 'Access Token', type: 'password', placeholder: 'MS Graph access token' },
-    { key: 'msGraphRefreshToken', label: 'Refresh Token', type: 'password', placeholder: 'MS Graph refresh token' },
   ],
 };
 
@@ -235,7 +224,7 @@ export default function WidgetMarketplace({ onClose }) {
                   }}>
                     {/* Auth action link */}
                     {authAction && status !== 'connected' && (
-                      <a href={authAction.url} target="_blank" rel="noreferrer"
+                      <a href={authAction.url} target={authAction.sameTab ? undefined : '_blank'} rel="noreferrer"
                         style={{
                           display: 'inline-flex', alignItems: 'center', gap: 6,
                           fontSize: '0.78rem', color: 'var(--accent)', fontWeight: 600,

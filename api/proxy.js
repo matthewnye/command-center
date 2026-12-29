@@ -1,4 +1,5 @@
 import { isSameOrigin, isAllowedTarget } from './_guard.js';
+import { getAccessToken } from './_session.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(200).json({ ok: false, error: 'Method not allowed' });
@@ -21,7 +22,18 @@ export default async function handler(req, res) {
       if (!opts.headers['Content-Type']) opts.headers['Content-Type'] = 'application/json';
     }
 
-    const response = await fetch(url, opts);
+    // Microsoft calls use the signed-in session. The browser never holds that token.
+    const isGraph = parsedUrl.hostname === 'graph.microsoft.com';
+    if (isGraph) {
+      for (const name of Object.keys(opts.headers)) if (name.toLowerCase() === 'authorization') delete opts.headers[name];
+      opts.headers.Authorization = `Bearer ${await getAccessToken(req, res)}`;
+    }
+
+    let response = await fetch(url, opts);
+    if (isGraph && response.status === 401) {
+      opts.headers.Authorization = `Bearer ${await getAccessToken(req, res, { force: true })}`;
+      response = await fetch(url, opts);
+    }
 
     const text = await response.text();
     let data;
@@ -29,6 +41,7 @@ export default async function handler(req, res) {
 
     return res.status(200).json({ ok: response.ok, status: response.status, data });
   } catch (err) {
+    if (err.code === 'signin') return res.status(200).json({ ok: false, status: 401, code: 'signin', error: err.message });
     return res.status(200).json({ ok: false, status: 502, error: err.message });
   }
 }

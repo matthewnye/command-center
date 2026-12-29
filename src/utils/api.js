@@ -2,6 +2,8 @@
 // Real integrations for JIRA/Tempo/RescueTime
 // All external API calls are routed through /api/proxy to bypass CORS
 
+import { isMsConnected } from './microsoft';
+
 export function getConfig() {
   try {
     const config = JSON.parse(localStorage.getItem('cmd_config') || '{}');
@@ -57,32 +59,18 @@ async function proxyFetch(url, options = {}) {
   return result.data;
 }
 
-// ── Microsoft Graph Auto-Refresh ──
+// ── Microsoft Graph ──
+// The server adds the signed-in person's token, so no token is sent from here.
 
-async function refreshMsGraphToken() {
-  const config = getConfig();
-  if (!config.msGraphRefreshToken) return null;
+async function graphGet(label, url, headers = {}) {
+  if (!isMsConnected()) return null;
   try {
-    const resp = await fetch('/api/ms-refresh', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refresh_token: config.msGraphRefreshToken }),
-    });
-    const data = await resp.json();
-    if (data.ok && data.access_token) {
-      const updated = { ...config, msGraphToken: data.access_token };
-      if (data.refresh_token) updated.msGraphRefreshToken = data.refresh_token;
-      saveConfig(updated);
-      console.log('Microsoft Graph token auto-refreshed');
-      return data.access_token;
-    }
-  } catch (err) { console.error('MS Graph refresh failed:', err); }
-  return null;
-}
-
-async function msGraphFetch(url, token) {
-  const data = await proxyFetch(url, { headers: { 'Authorization': `Bearer ${token}` } });
-  return data;
+    const data = await proxyFetch(url, { headers });
+    return data.value || [];
+  } catch (err) {
+    console.error(`${label} error:`, err);
+    return null;
+  }
 }
 
 // ── JIRA ──
@@ -221,24 +209,9 @@ export const DEFAULT_JIRA_LISTS = [
 
 // ── Outlook Flagged/Pinned Emails ──
 
-export async function fetchOutlookFlaggedEmails(config) {
-  if (!config.msGraphToken && !config.msGraphRefreshToken) return null;
+export function fetchOutlookFlaggedEmails() {
   // Use server-side filter: ne 'notFlagged' catches both 'flagged' and 'complete' statuses
-  const url = "https://graph.microsoft.com/v1.0/me/messages?$top=30&$orderby=receivedDateTime%20desc&$select=subject,from,receivedDateTime,bodyPreview,isRead,flag,importance&$filter=flag/flagStatus%20ne%20'notFlagged'";
-  try {
-    const data = await proxyFetch(url, { headers: { 'Authorization': `Bearer ${config.msGraphToken}` } });
-    return data.value || [];
-  } catch (err) {
-    const newToken = await refreshMsGraphToken();
-    if (newToken) {
-      try {
-        const data = await proxyFetch(url, { headers: { 'Authorization': `Bearer ${newToken}` } });
-        return data.value || [];
-      } catch (e) { console.error('Flagged emails retry failed:', e); }
-    }
-    console.error('Outlook flagged error:', err);
-    return null;
-  }
+  return graphGet('Outlook flagged', "https://graph.microsoft.com/v1.0/me/messages?$top=30&$orderby=receivedDateTime%20desc&$select=subject,from,receivedDateTime,bodyPreview,isRead,flag,importance&$filter=flag/flagStatus%20ne%20'notFlagged'");
 }
 
 export function getMockFlaggedEmails() {
@@ -408,57 +381,16 @@ export async function fetchRescueTimeActivities(config) {
   }
 }
 
-// ── Microsoft Graph (Outlook/Teams) ──
-// These require OAuth — placeholder for integration
+// ── Outlook Inbox and Calendar ──
 
-export async function fetchOutlookEmails(config) {
-  if (!config.msGraphToken && !config.msGraphRefreshToken) return null;
-  let token = config.msGraphToken;
-  try {
-    const data = await proxyFetch('https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messages?$top=10&$orderby=receivedDateTime desc&$select=subject,from,receivedDateTime,bodyPreview,isRead', {
-      headers: { 'Authorization': `Bearer ${token}` }
-    });
-    return data.value;
-  } catch (err) {
-    // Try refresh
-    const newToken = await refreshMsGraphToken();
-    if (newToken) {
-      try {
-        const data = await proxyFetch('https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messages?$top=10&$orderby=receivedDateTime desc&$select=subject,from,receivedDateTime,bodyPreview,isRead', {
-          headers: { 'Authorization': `Bearer ${newToken}` }
-        });
-        return data.value;
-      } catch (e) { console.error('Outlook retry failed:', e); }
-    }
-    console.error('Outlook error:', err);
-    return null;
-  }
+export function fetchOutlookEmails() {
+  return graphGet('Outlook', 'https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messages?$top=10&$orderby=receivedDateTime desc&$select=subject,from,receivedDateTime,bodyPreview,isRead');
 }
 
-export async function fetchOutlookCalendar(config) {
-  if (!config.msGraphToken && !config.msGraphRefreshToken) return null;
-  let token = config.msGraphToken;
+export function fetchOutlookCalendar() {
   const now = new Date().toISOString();
   const future = new Date(); future.setDate(future.getDate() + 3); future.setHours(23, 59, 59);
-  const end = future.toISOString();
-  try {
-    const data = await proxyFetch(`https://graph.microsoft.com/v1.0/me/calendarview?startDateTime=${now}&endDateTime=${end}&$orderby=start/dateTime&$top=30`, {
-      headers: { 'Authorization': `Bearer ${token}`, 'Prefer': 'outlook.timezone="UTC"' }
-    });
-    return data.value;
-  } catch (err) {
-    const newToken = await refreshMsGraphToken();
-    if (newToken) {
-      try {
-        const data = await proxyFetch(`https://graph.microsoft.com/v1.0/me/calendarview?startDateTime=${now}&endDateTime=${end}&$orderby=start/dateTime&$top=30`, {
-          headers: { 'Authorization': `Bearer ${newToken}`, 'Prefer': 'outlook.timezone="UTC"' }
-        });
-        return data.value;
-      } catch (e) { console.error('Calendar retry failed:', e); }
-    }
-    console.error('Calendar error:', err);
-    return null;
-  }
+  return graphGet('Calendar', `https://graph.microsoft.com/v1.0/me/calendarview?startDateTime=${now}&endDateTime=${future.toISOString()}&$orderby=start/dateTime&$top=30`, { 'Prefer': 'outlook.timezone="UTC"' });
 }
 
 // ── LinkedIn (requires backend OAuth) ──

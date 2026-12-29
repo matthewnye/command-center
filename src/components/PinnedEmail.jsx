@@ -1,13 +1,13 @@
 import { useState, useEffect } from 'react';
 import { Flag, RefreshCw, AlertCircle, ExternalLink } from 'lucide-react';
-import { getConfig, fetchOutlookFlaggedEmails, getMockFlaggedEmails } from '../utils/api';
+import { fetchOutlookFlaggedEmails, getMockFlaggedEmails } from '../utils/api';
+import { isMsConnected, MS_LOGIN_URL } from '../utils/microsoft';
 
 export default function PinnedEmailWidget() {
   const [emails, setEmails] = useState([]);
   const [loading, setLoading] = useState(false);
   const [lastRefresh, setLastRefresh] = useState(null);
-  const config = getConfig();
-  const isConfigured = !!config.msGraphToken || !!config.msGraphRefreshToken;
+  const isConfigured = isMsConnected();
 
   useEffect(() => {
     if (isConfigured) {
@@ -19,15 +19,15 @@ export default function PinnedEmailWidget() {
 
   const loadEmails = async () => {
     setLoading(true);
-    const data = await fetchOutlookFlaggedEmails(config);
-    setEmails(data ? data.map(e => ({
+    const data = await fetchOutlookFlaggedEmails();
+    if (data) setEmails( data.map(e => ({
       subject: e.subject,
       from: e.from?.emailAddress?.name || e.from?.emailAddress?.address || 'Unknown',
       time: new Date(e.receivedDateTime).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }),
       preview: e.bodyPreview,
       importance: e.importance,
       isRead: e.isRead,
-    })) : getMockFlaggedEmails());
+    })));
     setLastRefresh(new Date());
     setLoading(false);
   };
@@ -92,7 +92,7 @@ export default function PinnedEmailWidget() {
 
         {!isConfigured && (
           <div style={{ marginTop: 10, padding: 10, background: 'var(--warning-dim)', borderRadius: 'var(--radius-sm)', fontSize: '0.78rem', color: 'var(--warning)' }}>
-            <AlertCircle size={12} style={{ display: 'inline', verticalAlign: -2 }} /> Connect Microsoft Graph API in Settings to see your flagged emails
+            <AlertCircle size={12} style={{ display: 'inline', verticalAlign: -2 }} /> <a href={MS_LOGIN_URL} style={{ color: 'inherit', fontWeight: 600 }}>Sign in with Microsoft</a> to see your flagged emails
           </div>
         )}
       </div>

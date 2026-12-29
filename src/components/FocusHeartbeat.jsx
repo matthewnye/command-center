@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { Activity, Mail, Eye, Moon, Wifi, WifiOff, RefreshCw, Settings, ChevronDown, ChevronUp, Users, TrendingUp, TrendingDown, Minus, BarChart3 } from 'lucide-react';
 import { getConfig, fetchRescueTimeFull, fetchRescueTimeActivities, fetchOutlookCalendar } from '../utils/api';
 import { recordSnapshot, classifyIdleTime, computeBaselines, computeAdaptiveScore, getKPIDrillDown, getWeeklyTrend } from '../utils/adaptive';
+import { isMsConnected } from '../utils/microsoft';
 import RescueTimeWidget from './RescueTimeWidget';
 
 // ═══════════════════════════════════════════════════════════════
@@ -49,9 +50,9 @@ function useRescueTimePoll(intervalMs = 60000) {
       ]);
       // Also fetch calendar for meeting-aware idle
       let calEvents = [];
-      if (config.msGraphToken || config.msGraphRefreshToken) {
+      if (isMsConnected()) {
         try {
-          const cal = await fetchOutlookCalendar(config);
+          const cal = await fetchOutlookCalendar();
           if (cal) {
             calEvents = cal.map(e => ({
               title: e.subject,

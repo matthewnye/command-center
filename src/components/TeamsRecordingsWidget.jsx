@@ -1,41 +1,14 @@
 import { useState, useEffect } from 'react';
 import { Video, RefreshCw, ExternalLink, Play, Clock, AlertCircle, Search, FileVideo } from 'lucide-react';
-import { getConfig, saveConfig } from '../utils/api';
+import { isMsConnected, MS_LOGIN_URL } from '../utils/microsoft';
 
-// ── MS Graph fetch with auto-refresh ──
-
-async function graphFetch(url, config) {
-  const proxyCall = async (token) => {
-    const resp = await fetch('/api/proxy', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        url,
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      }),
-    });
-    return resp.json();
-  };
-
-  let result = await proxyCall(config.msGraphToken);
-  if (!result.ok && result.status === 401 && config.msGraphRefreshToken) {
-    // Auto-refresh token
-    try {
-      const refreshResp = await fetch('/api/ms-refresh', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refresh_token: config.msGraphRefreshToken }),
-      });
-      const refreshData = await refreshResp.json();
-      if (refreshData.access_token) {
-        const updated = { ...config, msGraphToken: refreshData.access_token };
-        if (refreshData.refresh_token) updated.msGraphRefreshToken = refreshData.refresh_token;
-        saveConfig(updated);
-        result = await proxyCall(refreshData.access_token);
-      }
-    } catch {}
-  }
-  return result;
+async function graphFetch(url) {
+  const resp = await fetch('/api/proxy', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url }),
+  });
+  return resp.json();
 }
 
 // ── Format helpers ──
@@ -79,15 +52,13 @@ export default function TeamsRecordingsWidget({ embedded }) {
   const [lastRefresh, setLastRefresh] = useState(null);
   const [error, setError] = useState(null);
   const [search, setSearch] = useState('');
-  const config = getConfig();
-  const isConfigured = !!config.msGraphToken || !!config.msGraphRefreshToken;
+  const isConfigured = isMsConnected();
 
   useEffect(() => { if (isConfigured) loadRecordings(); }, []);
 
   const loadRecordings = async () => {
     setLoading(true);
     setError(null);
-    const cfg = getConfig();
 
     // Try multiple paths where Teams stores recordings
     const paths = [
@@ -99,7 +70,7 @@ export default function TeamsRecordingsWidget({ embedded }) {
 
     let items = [];
     for (const url of paths) {
-      const result = await graphFetch(url, cfg);
+      const result = await graphFetch(url);
       if (result.ok && result.data?.value?.length > 0) {
         items = result.data.value;
         break;
@@ -125,7 +96,7 @@ export default function TeamsRecordingsWidget({ embedded }) {
     } else {
       setRecordings([]);
       // Check if it's a permissions issue
-      const testResult = await graphFetch('https://graph.microsoft.com/v1.0/me/drive/root', cfg);
+      const testResult = await graphFetch('https://graph.microsoft.com/v1.0/me/drive/root');
       if (!testResult.ok) {
         setError('permissions');
       } else {
@@ -148,13 +119,13 @@ export default function TeamsRecordingsWidget({ embedded }) {
       {!isConfigured && (
         <div style={{ padding: 16, textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.82rem' }}>
           <Video size={24} style={{ opacity: 0.3, marginBottom: 8, display: 'block', margin: '0 auto 8px' }} />
-          Connect Microsoft Graph in the Marketplace to view your Teams recordings.
+          <a href={MS_LOGIN_URL} style={{ color: 'var(--accent)' }}>Sign in with Microsoft</a> to view your Teams recordings.
         </div>
       )}
 
       {isConfigured && error === 'permissions' && (
         <div style={{ padding: 12, background: 'var(--warning-dim)', borderRadius: 'var(--radius-sm)', fontSize: '0.78rem', color: 'var(--warning)' }}>
-          <AlertCircle size={12} style={{ display: 'inline', verticalAlign: -2 }} /> Need additional permissions. Re-authorize Microsoft with Files.Read scope in the Marketplace.
+          <AlertCircle size={12} style={{ display: 'inline', verticalAlign: -2 }} /> Could not read your OneDrive. <a href={MS_LOGIN_URL} style={{ color: 'inherit', fontWeight: 600 }}>Sign in again</a> and approve file access.
         </div>
       )}
 

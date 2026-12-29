@@ -21,7 +21,11 @@ function loadWidgetVisibility() {
       // Only auto-add widgets never seen before (not ones user toggled off)
       const brandNew = ALL_IDS.filter(id => !saved.includes(id) && !known.includes(id));
       markWidgetsKnown(ALL_IDS);
-      return brandNew.length > 0 ? [...saved, ...brandNew] : saved;
+      if (brandNew.length === 0) return saved;
+      // Save now, or the widget is "known but not visible" on the next load and disappears
+      const next = [...saved, ...brandNew];
+      saveWidgetVisibility(next);
+      return next;
     }
   } catch {}
   markWidgetsKnown(ALL_IDS);
@@ -38,7 +42,10 @@ function loadWidgetOrder() {
     if (Array.isArray(saved)) {
       // Always append to order so they're accessible; visibility controls display
       const missing = ALL_IDS.filter(id => !saved.includes(id));
-      return missing.length > 0 ? [...saved, ...missing] : saved;
+      // The morning brief is the primary widget, so it starts at the top
+      const first = missing.filter(id => id === 'brief');
+      const rest = missing.filter(id => id !== 'brief');
+      return missing.length > 0 ? [...first, ...saved, ...rest] : saved;
     }
   } catch {}
   return [...ALL_IDS];

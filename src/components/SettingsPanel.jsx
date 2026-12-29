@@ -1,12 +1,19 @@
 import { useState } from 'react';
 import { Bell, Check, X } from 'lucide-react';
 import { getConfig, saveConfig } from '../utils/api';
+import { getMsStatus, MS_LOGIN_URL, signOutMicrosoft } from '../utils/microsoft';
 import { requestNotificationPermission, sendNotification } from '../utils/notifications';
 import ENV from '../config/env';
 
 export default function SettingsPanel({ onClose }) {
   const [config, setConfig] = useState(getConfig);
   const [saved, setSaved] = useState(false);
+  const ms = getMsStatus();
+
+  const handleSignOut = async () => {
+    await signOutMicrosoft();
+    window.location.reload();
+  };
 
   const update = (key, val) => setConfig(prev => ({ ...prev, [key]: val }));
 
@@ -63,17 +70,17 @@ export default function SettingsPanel({ onClose }) {
         </div>
 
         <div className="settings-section">
-          <h3>Microsoft Graph (Outlook / Teams)</h3>
-          <div className="settings-field">
-            <label>Access Token</label>
-            <input type="password" value={config.msGraphToken || ''} onChange={e => update('msGraphToken', e.target.value)} placeholder="MS Graph access token" />
-          </div>
-          <div className="settings-field">
-            <label>Refresh Token <span style={{ fontSize: '0.7rem', color: 'var(--accent)' }}>(enables auto-refresh)</span></label>
-            <input type="password" value={config.msGraphRefreshToken || ''} onChange={e => update('msGraphRefreshToken', e.target.value)} placeholder="MS Graph refresh token" />
-          </div>
-          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 4 }}>
-            <a href={ENV.MS_AUTH_URL} target="_blank" rel="noreferrer" style={{ color: 'var(--accent)', fontWeight: 600 }}>Click here to authorize Microsoft</a> — copy both tokens. With a refresh token, your connection stays active permanently.
+          <h3>Microsoft (Outlook / Teams)</h3>
+          {ms.connected ? (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, fontSize: '0.85rem' }}>
+              <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>Signed in as {ms.name || ms.email}{ms.name && ms.email ? ` (${ms.email})` : ''}</span>
+              <button className="btn btn-sm" onClick={handleSignOut}>Sign out</button>
+            </div>
+          ) : (
+            <a className="btn btn-accent btn-sm" href={MS_LOGIN_URL} style={{ textDecoration: 'none' }}>Sign in with Microsoft</a>
+          )}
+          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 8 }}>
+            Sign-in stays active as long as you use the dashboard at least once every 90 days.
           </div>
         </div>
 
