@@ -1,19 +1,24 @@
 // Morning brief logic, used by brief.js. Reads recent mail and nearby meetings, asks Claude
 // what is still open, and returns a short structured list.
 
+import { graphFetch, sleep } from './_graph.js';
+
 const MODEL = 'claude-sonnet-5-6';
 export const DAYS = 14;
 const MAX_CHARS = 200_000; // about 50,000 tokens of mail
 const MAX_AUTOMATED = 60;
 const GRAPH = 'https://graph.microsoft.com/v1.0/me';
 
+const fail = (code, message) => Object.assign(new Error(message), { code });
+
 // ── Microsoft Graph ──
 
-async function graphList(token, path, maxPages, prefer) {
+async function graphList(token, deadline, path, maxPages, prefer) {
   const items = [];
   let url = `${GRAPH}${path}`;
   for (let page = 0; url && page < maxPages; page++) {
-    const resp = await fetch(url, { headers: { Authorization: `Bearer ${token}`, Prefer: prefer } });
+    const resp = await graphFetch(url, { headers: { Authorization: `Bearer ${token}`, Prefer: prefer } }, { tries: 6, maxWait: 30, deadline });
+    if (resp.status === 429) throw fail('throttled', 'Microsoft is limiting requests to your mailbox right now. Wait a minute, then try again.');
     if (!resp.ok) {
       const body = await resp.json().catch(() => ({}));
       throw new Error(`Microsoft error ${resp.status}: ${body.error?.message || 'request failed'}`);
@@ -34,31 +39,34 @@ export async function gather(token, now) {
     $filter: `receivedDateTime ge ${since}`, $orderby: 'receivedDateTime desc', $top: 100, $select: fields,
   })}`;
 
-  const [inbox, sent, flagged, events] = await Promise.allSettled([
-    graphList(token, mail('inbox'), 4, text),
-    graphList(token, mail('sentitems'), 2, text),
-    // "ne notFlagged" with this ordering is the form Graph accepts. Completed flags are dropped below.
-    graphList(token, `/messages?${q({ $orderby: 'receivedDateTime desc', $filter: "flag/flagStatus ne 'notFlagged'", $top: 50, $select: fields })}`, 1, text),
-    graphList(token, `/calendarView?${q({
-      startDateTime: new Date(now - 3 * 86400000).toISOString(), endDateTime: new Date(now + 36 * 3600000).toISOString(),
-      $orderby: 'start/dateTime', $top: 100,
-      $select: 'id,subject,start,end,organizer,attendees,bodyPreview,webLink,isAllDay,isCancelled,isOrganizer,responseStatus',
-    })}`, 1, 'outlook.timezone="UTC"'),
-  ]);
-
-  if (inbox.status === 'rejected') throw inbox.reason;
   const warnings = [];
-  const take = (r, label) => {
-    if (r.status === 'fulfilled') return r.value;
-    console.error(`Brief: ${label} failed:`, r.reason?.message);
-    warnings.push(`Could not read ${label}.`);
-    return { items: [], more: false };
+  const deadline = Date.now() + 90_000; // stop waiting on Microsoft after this, so Claude still has time to run
+  const optional = async (label, ...args) => {
+    try {
+      return await graphList(token, deadline, ...args);
+    } catch (err) {
+      console.error(`Brief: ${label} failed:`, err.message);
+      warnings.push(`Could not read ${label}.`);
+      return { items: [], more: false };
+    }
   };
+
+  // One request at a time: the widgets are loading from the same mailbox. See _graph.js.
+  const inbox = await graphList(token, deadline, mail('inbox'), 4, text);
+  const sent = await optional('sent mail', mail('sentitems'), 2, text);
+  // "ne notFlagged" with this ordering is the form Graph accepts. Completed flags are dropped below.
+  const flagged = await optional('flagged mail', `/messages?${q({ $orderby: 'receivedDateTime desc', $filter: "flag/flagStatus ne 'notFlagged'", $top: 50, $select: fields })}`, 1, text);
+  const events = await optional('your calendar', `/calendarView?${q({
+    startDateTime: new Date(now - 3 * 86400000).toISOString(), endDateTime: new Date(now + 36 * 3600000).toISOString(),
+    $orderby: 'start/dateTime', $top: 100,
+    $select: 'id,subject,start,end,organizer,attendees,bodyPreview,webLink,isAllDay,isCancelled,isOrganizer,responseStatus',
+  })}`, 1, 'outlook.timezone="UTC"');
+
   return {
-    inbox: inbox.value,
-    sent: take(sent, 'sent mail'),
-    flagged: take(flagged, 'flagged mail').items.filter((m) => m.flag?.flagStatus === 'flagged'),
-    events: take(events, 'your calendar').items.filter((e) => !e.isCancelled),
+    inbox,
+    sent,
+    flagged: flagged.items.filter((m) => m.flag?.flagStatus === 'flagged'),
+    events: events.items.filter((e) => !e.isCancelled),
     warnings,
   };
 }
@@ -217,8 +225,6 @@ const SCHEMA = {
   },
 };
 
-const fail = (code, message) => Object.assign(new Error(message), { code });
-
 export async function askClaude(me, prompt, now, tz) {
   for (let attempt = 0; ; attempt++) {
     const resp = await fetch('https://api.anthropic.com/v1/messages', {
@@ -238,10 +244,12 @@ export async function askClaude(me, prompt, now, tz) {
     if (!resp.ok) {
       const message = data.error?.message || `status ${resp.status}`;
       console.error('Brief: Anthropic error', resp.status, message);
-      if ((resp.status === 429 || resp.status >= 500) && attempt === 0) { await new Promise((r) => setTimeout(r, 3000)); continue; }
+      const wait = Number(resp.headers.get('retry-after')) || 3;
+      if ((resp.status === 429 || resp.status >= 500) && attempt === 0 && wait <= 30) { await sleep(wait * 1000); continue; }
       if (resp.status === 401 || resp.status === 403) throw fail('bad_key', 'Anthropic rejected the API key. Check ANTHROPIC_API_KEY in Vercel.');
-      if (resp.status === 429 || resp.status >= 500) throw fail('busy', 'Claude is busy right now. Try again in a few minutes.');
-      throw fail('claude', `Anthropic error: ${message.slice(0, 200)}`);
+      if (resp.status >= 500) throw fail('busy', 'Claude is busy right now. Try again in a few minutes.');
+      // Rate, credit and spend limits: Anthropic's message says which one was reached
+      throw fail('claude', `Anthropic error: ${message.slice(0, 300)}`);
     }
 
     console.log('Brief usage:', JSON.stringify({ input: data.usage?.input_tokens, output: data.usage?.output_tokens, stop: data.stop_reason }));

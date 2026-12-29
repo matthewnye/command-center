@@ -9,6 +9,7 @@ export default function OutlookWidget({ onMarqueeData }) {
   const [emails, setEmails] = useState([]);
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState({});
   const [lastRefresh, setLastRefresh] = useState(null);
   const [calReminders, setCalReminders] = useState(() => {
     try { return JSON.parse(localStorage.getItem('cmd_cal_reminders')) || {}; } catch { return {}; }
@@ -62,6 +63,7 @@ export default function OutlookWidget({ onMarqueeData }) {
     }
     setLoading(true);
     const [emailData, calData] = await Promise.all([fetchOutlookEmails(), fetchOutlookCalendar()]);
+    setFailed({ email: !emailData, calendar: !calData });
     if (emailData) {
       setEmails(emailData.map(e => ({
         from: e.from?.emailAddress?.name || e.from?.emailAddress?.address || 'Unknown',
@@ -87,7 +89,8 @@ export default function OutlookWidget({ onMarqueeData }) {
         };
       }));
     }
-    setLastRefresh(new Date()); setLoading(false);
+    if (emailData || calData) setLastRefresh(new Date());
+    setLoading(false);
   };
 
   // Publish marquee data — next upcoming event
@@ -131,6 +134,12 @@ export default function OutlookWidget({ onMarqueeData }) {
         </div>
 
         {tab === 'recordings' && <TeamsRecordingsWidget embedded />}
+
+        {failed[tab] && (
+          <div style={{ textAlign: 'center', padding: 16, color: 'var(--warning)', fontSize: '0.85rem' }}>
+            Could not load your {tab === 'email' ? 'inbox' : 'calendar'}. Refresh to try again.
+          </div>
+        )}
 
         {tab === 'calendar' && events.map((e, i) => {
           const id = e.title + '|' + e.startISO;

@@ -6,6 +6,7 @@ import { isMsConnected, MS_LOGIN_URL } from '../utils/microsoft';
 export default function PinnedEmailWidget() {
   const [emails, setEmails] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [lastRefresh, setLastRefresh] = useState(null);
   const isConfigured = isMsConnected();
 
@@ -20,7 +21,8 @@ export default function PinnedEmailWidget() {
   const loadEmails = async () => {
     setLoading(true);
     const data = await fetchOutlookFlaggedEmails();
-    if (data) setEmails( data.map(e => ({
+    setFailed(!data);
+    if (data) setEmails(data.map(e => ({
       subject: e.subject,
       from: e.from?.emailAddress?.name || e.from?.emailAddress?.address || 'Unknown',
       time: new Date(e.receivedDateTime).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }),
@@ -28,7 +30,7 @@ export default function PinnedEmailWidget() {
       importance: e.importance,
       isRead: e.isRead,
     })));
-    setLastRefresh(new Date());
+    if (data) setLastRefresh(new Date());
     setLoading(false);
   };
 
@@ -84,7 +86,13 @@ export default function PinnedEmailWidget() {
           </div>
         ))}
 
-        {emails.length === 0 && (
+        {failed && (
+          <div style={{ textAlign: 'center', padding: 16, color: 'var(--warning)', fontSize: '0.85rem' }}>
+            Could not load your flagged emails. Refresh to try again.
+          </div>
+        )}
+
+        {emails.length === 0 && !failed && !loading && (
           <div style={{ textAlign: 'center', padding: 24, color: 'var(--text-muted)', fontSize: '0.85rem' }}>
             No flagged emails found
           </div>

@@ -185,7 +185,7 @@ export default function MorningBrief() {
         )}
 
         {active && !brief && !error && (
-          <p className="brief-loading" role="status">Reading your mail and calendar. This usually takes under a minute.</p>
+          <p className="brief-loading" role="status">Reading your mail and calendar. This can take a minute or two.</p>
         )}
 
         {active && brief && (

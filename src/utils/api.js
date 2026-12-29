@@ -62,10 +62,26 @@ async function proxyFetch(url, options = {}) {
 // ── Microsoft Graph ──
 // The server adds the signed-in person's token, so no token is sent from here.
 
+// Microsoft allows 4 requests at a time per mailbox. Widgets share 2, which leaves room for the brief.
+const MAX_GRAPH = 2;
+let activeGraph = 0;
+const waitingGraph = [];
+
+async function withGraphSlot(task) {
+  if (activeGraph < MAX_GRAPH) activeGraph++;
+  else await new Promise((resolve) => waitingGraph.push(resolve)); // a finished task hands over its slot
+  try {
+    return await task();
+  } finally {
+    const next = waitingGraph.shift();
+    if (next) next(); else activeGraph--;
+  }
+}
+
 async function graphGet(label, url, headers = {}) {
   if (!isMsConnected()) return null;
   try {
-    const data = await proxyFetch(url, { headers });
+    const data = await withGraphSlot(() => proxyFetch(url, { headers }));
     return data.value || [];
   } catch (err) {
     console.error(`${label} error:`, err);

@@ -1,3 +1,4 @@
+import { graphFetch } from './_graph.js';
 import { isSameOrigin, isAllowedTarget } from './_guard.js';
 import { getAccessToken } from './_session.js';
 
@@ -29,10 +30,10 @@ export default async function handler(req, res) {
       opts.headers.Authorization = `Bearer ${await getAccessToken(req, res)}`;
     }
 
-    let response = await fetch(url, opts);
+    let response = await (isGraph ? graphFetch(url, opts) : fetch(url, opts));
     if (isGraph && response.status === 401) {
       opts.headers.Authorization = `Bearer ${await getAccessToken(req, res, { force: true })}`;
-      response = await fetch(url, opts);
+      response = await graphFetch(url, opts);
     }
 
     const text = await response.text();
